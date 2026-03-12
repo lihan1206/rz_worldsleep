@@ -1,0 +1,79 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: worldsleep_db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: worldsleep
+      TZ: Asia/Shanghai
+    command: ["--default-authentication-plugin=mysql_native_password", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "13306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - worldsleep_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: worldsleep_redis
+    ports:
+      - "16379:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    networks:
+      - worldsleep_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: worldsleep_backend
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      JWT_SECRET: worldsleep_super_secret_key_2026
+      JWT_EXPIRES_IN: 7d
+      DATABASE_URL: mysql://root:root@db:3306/worldsleep?charset=utf8mb4
+      REDIS_URL: redis://redis:6379
+      DB_HOST: db
+      DB_PORT: 3306
+      TZ: Asia/Shanghai
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "18000:8000"
+    networks:
+      - worldsleep_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: worldsleep_frontend
+    depends_on:
+      - backend
+    ports:
+      - "13000:80"
+    networks:
+      - worldsleep_net
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  worldsleep_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.210.0.0/24

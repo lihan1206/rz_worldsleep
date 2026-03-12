@@ -1,0 +1,97 @@
+:root {
+  --bg-gradient: linear-gradient(135deg, #e9f2ff 0%, #f8fcff 48%, #f6f9e9 100%);
+  --card-shadow: 0 10px 30px rgba(22, 119, 255, 0.1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg-gradient);
+  color: #1f2a37;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(15, 107, 220, 0.17), transparent 32%),
+    radial-gradient(circle at 82% 82%, rgba(82, 196, 26, 0.16), transparent 26%),
+    var(--bg-gradient);
+}
+
+.auth-card {
+  width: min(100%, 580px);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+}
+
+.app-layout {
+  min-height: 100vh;
+  background: transparent;
+}
+
+.app-body {
+  flex: 1;
+  background: transparent;
+}
+
+.app-header {
+  height: auto;
+  min-height: 78px;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(120deg, #0f6bdc, #3f8ef2);
+}
+
+.app-sider {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border-right: 1px solid rgba(15, 107, 220, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.app-sider .ant-menu {
+  background: transparent;
+  padding-top: 8px;
+}
+
+.app-content {
+  padding: 18px;
+  width: 100%;
+}
+
+.app-footer {
+  text-align: center;
+  color: #627089;
+  background: transparent;
+}
+
+.ws-card {
+  border-radius: 18px;
+  box-shadow: var(--card-shadow);
+}
+
+@media (max-width: 768px) {
+  .app-header {
+    padding: 14px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .app-content {
+    padding: 12px;
+  }
+}

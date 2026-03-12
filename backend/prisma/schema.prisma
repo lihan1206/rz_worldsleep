@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  DOCTOR
+  ADMIN
+  RESEARCHER
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum PlanStatus {
+  ACTIVE
+  PAUSED
+  FINISHED
+}
+
+enum TaskType {
+  CBTI
+  MEDITATION
+  BREATHING
+  EDUCATION
+  DIARY
+  OTHER
+}
+
+enum DataSource {
+  MANUAL
+  DEVICE
+}
+
+model User {
+  id               Int               @id @default(autoincrement())
+  phone            String?           @unique
+  email            String?           @unique
+  passwordHash     String
+  name             String
+  age              Int?
+  gender           String?
+  role             Role              @default(USER)
+  medicalHistory   String?           @db.Text
+  allergyHistory   String?           @db.Text
+  sleepAssessments SleepAssessment[]
+  sleepRecords     SleepRecord[]
+  plans            InterventionPlan[]
+  createdPlans     InterventionPlan[] @relation("PlanCreator")
+  doctorNotes      DoctorNote[]      @relation("DoctorNotes")
+  patientNotes     DoctorNote[]      @relation("PatientNotes")
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model SleepAssessment {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  q1         Int
+  q2         Int
+  q3         Int
+  q4         Int
+  q5         Int
+  q6         Int
+  q7         Int
+  totalScore Int
+  riskLevel  RiskLevel
+  suggestion String    @db.Text
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model SleepRecord {
+  id              Int        @id @default(autoincrement())
+  userId          Int
+  sleepStart      DateTime
+  sleepEnd        DateTime
+  durationHours   Float
+  qualityScore    Int
+  noiseLevel      Int?
+  temperature     Float?
+  humidity        Float?
+  lightLevel      Int?
+  caffeineIntake  Int?
+  alcoholIntake   Int?
+  exerciseMinutes Int?
+  source          DataSource @default(MANUAL)
+  createdAt       DateTime   @default(now())
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model InterventionPlan {
+  id          Int                @id @default(autoincrement())
+  userId      Int
+  createdById Int
+  title       String
+  description String             @db.Text
+  startDate   DateTime
+  endDate     DateTime?
+  status      PlanStatus         @default(ACTIVE)
+  tasks       InterventionTask[]
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User               @relation("PlanCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([userId, status])
+}
+
+model InterventionTask {
+  id          Int              @id @default(autoincrement())
+  planId      Int
+  title       String
+  taskType    TaskType
+  dueDate     DateTime?
+  completed   Boolean          @default(false)
+  completedAt DateTime?
+  notes       String?          @db.Text
+  plan        InterventionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([planId, completed])
+}
+
+model DoctorNote {
+  id         Int      @id @default(autoincrement())
+  doctorId   Int
+  patientId  Int
+  note       String   @db.Text
+  createdAt  DateTime @default(now())
+  doctor     User     @relation("DoctorNotes", fields: [doctorId], references: [id], onDelete: Cascade)
+  patient    User     @relation("PatientNotes", fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
