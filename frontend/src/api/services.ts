@@ -1,4 +1,4 @@
-import type { AuthResponse, DashboardOverview, InterventionPlan, SleepAssessment, SleepRecord, UserProfile } from "../types/models";
+import type { AuthResponse, DashboardOverview, InterventionPlan, SleepAssessment, SleepRecord, UserProfile, ResearchProject, DataAccessRequest, DataUseAgreement, AuditLog, AnonymizedSleepRecord, AnonymizedAssessment, PaginatedResponse, APIKey, DataExportResponse } from "../types/models";
 import { http } from "./http";
 
 export async function register(data: {
@@ -105,3 +105,119 @@ export async function createPlan(data: {
   const response = await http.post<{ message: string }>('/plans', data);
   return response.data;
 }
+
+export const researchAPI = {
+  getProjects: (params?: { status?: string; page?: number; limit?: number }) =>
+    http.get<{ projects: ResearchProject[]; pagination: { page: number; limit: number; total: number; pages: number } }>("/research/projects", { params }),
+
+  getProject: (id: number) => http.get<ResearchProject>(`/research/projects/${id}`),
+
+  createProject: (data: {
+    name: string;
+    description: string;
+    institution: string;
+    principalInvestigator: string;
+    contactEmail: string;
+    startDate: string;
+    endDate: string;
+  }) => http.post<{ message: string; project: ResearchProject }>("/research/projects", data),
+
+  updateProject: (id: number, data: Partial<{
+    name: string;
+    description: string;
+    institution: string;
+    principalInvestigator: string;
+    contactEmail: string;
+    startDate: string;
+    endDate: string;
+    status: string;
+  }>) => http.put<{ message: string; project: ResearchProject }>(`/research/projects/${id}`, data),
+
+  getAccessRequests: (params?: { status?: string; page?: number; limit?: number }) =>
+    http.get<{ requests: DataAccessRequest[]; pagination: { page: number; limit: number; total: number; pages: number } }>("/research/access-requests", { params }),
+
+  createAccessRequest: (data: {
+    projectId: number;
+    dataTypes: string;
+    purpose: string;
+    startDate: string;
+    endDate: string;
+  }) => http.post<{ message: string; accessRequest: DataAccessRequest }>("/research/access-requests", data),
+
+  reviewAccessRequest: (id: number, data: { approved: boolean; comment?: string }) =>
+    http.put<{ message: string; accessRequest: DataAccessRequest }>(
+      `/research/access-requests/${id}/review`,
+      data
+    ),
+
+  getAgreements: (params?: { status?: string; page?: number; limit?: number }) =>
+    http.get<{ agreements: DataUseAgreement[]; pagination: { page: number; limit: number; total: number; pages: number } }>("/research/agreements", { params }),
+
+  signAgreement: (id: number, data: { agreementText: string }) =>
+    http.post<{ message: string; agreement: DataUseAgreement }>(
+      `/research/agreements/${id}/sign`,
+      data
+    ),
+
+  getAuditLogs: (params?: {
+    projectId?: number;
+    userId?: number;
+    action?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }) => http.get<{ logs: AuditLog[]; pagination: { page: number; limit: number; total: number; pages: number } }>("/research/audit-logs", { params }),
+
+  exportData: (data: { projectId: number; dataTypes: string[] }) =>
+    http.post<DataExportResponse>("/research/export", data),
+
+  createAPIKey: (data: {
+    projectId: number;
+    name: string;
+    permissions: string[];
+    rateLimit?: number;
+    expiresAt?: string;
+  }) => http.post<{ message: string; apiKey: APIKey }>("/research/api-keys", data),
+
+  getAPIKeys: (projectId?: number) =>
+    http.get<{ keys: APIKey[] }>("/research/api-keys", { params: { projectId } }),
+
+  revokeAPIKey: (id: number) =>
+    http.delete<{ message: string }>(`/research/api-keys/${id}`)
+};
+
+export const externalAPI = {
+  getSleepRecords: (params?: {
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    offset?: number;
+  }, apiKey: string) =>
+    http.get<{ data: AnonymizedSleepRecord[]; meta: { count: number; offset: number; limit: number } }>(
+      "/api/v1/sleep-records",
+      { params, headers: { "X-API-Key": apiKey } }
+    ),
+
+  getAssessments: (params?: {
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    offset?: number;
+  }, apiKey: string) =>
+    http.get<{ data: AnonymizedAssessment[]; meta: { count: number; offset: number; limit: number } }>(
+      "/api/v1/assessments",
+      { params, headers: { "X-API-Key": apiKey } }
+    ),
+
+  getStatistics: (apiKey: string) =>
+    http.get<{
+      totalRecords: number;
+      totalAssessments: number;
+      averageDurationHours: number | null;
+      averageQualityScore: number | null;
+      riskDistribution: Record<string, number>;
+    }>("/api/v1/statistics", { headers: { "X-API-Key": apiKey } }),
+
+  checkHealth: () => http.get<{ status: string; timestamp: string }>("/api/v1/health")
+};

@@ -731,13 +731,28 @@ export default function DashboardPage({ initialUser, onLogout, onProfileRefresh 
     </Space>
   );
 
+  const renderResearch = () => (
+    <Card title="科研与数据共享" bordered={false} className="ws-card" extra={<FileSearchOutlined />}>
+      <div style={{ padding: 24, textAlign: "center" }}>
+        <Title level={4}>科研数据管理</Title>
+        <Text type="secondary" style={{ display: "block", marginBottom: 24 }}>
+          管理研究项目、申请数据访问权限、导出匿名化数据
+        </Text>
+        <Button type="primary" size="large" onClick={() => window.open("/research", "_blank")}>
+          进入科研管理平台
+        </Button>
+      </div>
+    </Card>
+  );
+
   const menuItems = [
     { key: "overview", label: "数据概览", icon: <BarChartOutlined /> },
     { key: "profile", label: "个人信息", icon: <IdcardOutlined /> },
     { key: "assessment", label: "睡眠评估", icon: <FileSearchOutlined /> },
     { key: "record", label: "睡眠记录", icon: <FileTextOutlined /> },
     { key: "plan", label: "干预任务", icon: <MedicineBoxOutlined /> },
-    ...(isDoctor ? [{ key: "doctor", label: "医生工作台", icon: <TeamOutlined /> }] : [])
+    ...(isDoctor ? [{ key: "doctor", label: "医生工作台", icon: <TeamOutlined /> }] : []),
+    ...(user.role === "RESEARCHER" || user.role === "ADMIN" ? [{ key: "research", label: "科研管理", icon: <FileSearchOutlined /> }] : [])
   ];
 
   const renderActivePanel = () => {
@@ -752,6 +767,8 @@ export default function DashboardPage({ initialUser, onLogout, onProfileRefresh 
         return renderPlans();
       case "doctor":
         return renderDoctorWorkbench();
+      case "research":
+        return renderResearch();
       case "overview":
       default:
         return renderOverview();

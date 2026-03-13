@@ -40,6 +40,38 @@ enum DataSource {
   DEVICE
 }
 
+enum DataAccessStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+  EXPIRED
+}
+
+enum AgreementStatus {
+  PENDING
+  SIGNED
+  REJECTED
+  TERMINATED
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  VIEW_DATA
+  EXPORT_DATA
+  CREATE_PROJECT
+  UPDATE_PROJECT
+  DELETE_PROJECT
+  APPLY_ACCESS
+  APPROVE_ACCESS
+  REJECT_ACCESS
+  REVOKE_ACCESS
+  SIGN_AGREEMENT
+  TERMINATE_AGREEMENT
+  API_ACCESS
+}
+
 model User {
   id               Int               @id @default(autoincrement())
   phone            String?           @unique
@@ -57,6 +89,12 @@ model User {
   createdPlans     InterventionPlan[] @relation("PlanCreator")
   doctorNotes      DoctorNote[]      @relation("DoctorNotes")
   patientNotes     DoctorNote[]      @relation("PatientNotes")
+  createdProjects  ResearchProject[] @relation("ProjectCreator")
+  accessRequests   DataAccessRequest[] @relation("AccessRequester")
+  reviewedRequests DataAccessRequest[] @relation("AccessReviewer")
+  signedAgreements DataUseAgreement[] @relation("AgreementSigner")
+  terminatedAgreements DataUseAgreement[] @relation("AgreementTerminator")
+  auditLogs        AuditLog[]        @relation("AuditUser")
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 }
@@ -145,4 +183,143 @@ model DoctorNote {
   patient    User     @relation("PatientNotes", fields: [patientId], references: [id], onDelete: Cascade)
 
   @@index([patientId, createdAt])
+}
+
+model ResearchProject {
+  id                    Int                   @id @default(autoincrement())
+  name                  String
+  description           String                @db.Text
+  institution           String
+  principalInvestigator String
+  contactEmail          String
+  startDate             DateTime
+  endDate               DateTime
+  status                PlanStatus            @default(ACTIVE)
+  createdById           Int
+  dataAccesses          DataAccessRequest[]
+  agreements            DataUseAgreement[]
+  auditLogs             AuditLog[]
+  apiKeys               APIKey[]
+  exports               AnonymizedDataExport[]
+  createdBy             User                  @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@index([createdById, status])
+  @@index([institution])
+}
+
+model DataAccessRequest {
+  id             Int              @id @default(autoincrement())
+  projectId      Int
+  requesterId    Int
+  dataTypes      String           @db.Text
+  purpose        String           @db.Text
+  startDate      DateTime
+  endDate        DateTime
+  status         DataAccessStatus @default(PENDING)
+  reviewedById   Int?
+  reviewedAt     DateTime?
+  reviewComment  String?          @db.Text
+  agreement      DataUseAgreement?
+  auditLogs      AuditLog[]
+  project        ResearchProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requester      User             @relation("AccessRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  reviewedBy     User?            @relation("AccessReviewer", fields: [reviewedById], references: [id])
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([projectId, status])
+  @@index([requesterId, status])
+}
+
+model DataUseAgreement {
+  id              Int               @id @default(autoincrement())
+  accessRequestId Int               @unique
+  projectId       Int
+  signerId        Int
+  agreementText   String            @db.Text
+  signedAt        DateTime?
+  status          AgreementStatus   @default(PENDING)
+  ipAddress       String?
+  userAgent       String?
+  terminatedAt    DateTime?
+  terminatedById  Int?
+  terminateReason String?           @db.Text
+  accessRequest   DataAccessRequest @relation(fields: [accessRequestId], references: [id], onDelete: Cascade)
+  project         ResearchProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  signer          User              @relation("AgreementSigner", fields: [signerId], references: [id], onDelete: Cascade)
+  terminatedBy    User?             @relation("AgreementTerminator", fields: [terminatedById], references: [id])
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([projectId, status])
+  @@index([signerId])
+}
+
+model AuditLog {
+  id           Int               @id @default(autoincrement())
+  userId       Int
+  projectId    Int?
+  action       AuditAction
+  resourceType String
+  resourceId   Int?
+  details      String?           @db.Text
+  ipAddress    String?
+  userAgent    String?
+  user         User              @relation("AuditUser", fields: [userId], references: [id], onDelete: Cascade)
+  project      ResearchProject?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
+
+  @@index([userId, action])
+  @@index([projectId, action])
+  @@index([createdAt])
+}
+
+model AnonymizedDataExport {
+  id           Int       @id @default(autoincrement())
+  projectId    Int
+  requesterId  Int
+  exportType   String
+  recordCount  Int
+  fileHash     String
+  expiresAt    DateTime
+  downloadedAt DateTime?
+  project      ResearchProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+
+  @@index([projectId])
+  @@index([requesterId])
+  @@index([expiresAt])
+}
+
+model APIKey {
+  id          Int              @id @default(autoincrement())
+  projectId   Int
+  key         String           @unique
+  name        String
+  permissions String           @db.Text
+  rateLimit   Int              @default(100)
+  isActive    Boolean          @default(true)
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  accessLogs  APIAccessLog[]
+  project     ResearchProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([key, isActive])
+}
+
+model APIAccessLog {
+  id         Int      @id @default(autoincrement())
+  apiKeyId   Int
+  endpoint   String
+  statusCode Int
+  ipAddress  String?
+  accessedAt DateTime @default(now())
+  apiKey     APIKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@index([apiKeyId, accessedAt])
+  @@index([accessedAt])
 }
