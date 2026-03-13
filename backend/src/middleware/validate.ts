@@ -27,3 +27,16 @@ export function validateQuery(schema: ZodTypeAny) {
     }
   };
 }
+
+export function validateParams(schema: ZodTypeAny) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    try {
+      req.params = schema.parse(req.params);
+      next();
+    } catch (error) {
+      const zodError = error as ZodError;
+      const message = zodError.issues?.[0]?.message ?? "路径参数不合法";
+      throw new HttpError(400, message);
+    }
+  };
+}

@@ -146,3 +146,151 @@ model DoctorNote {
 
   @@index([patientId, createdAt])
 }
+
+enum ResearchStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  SUSPENDED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum AgreementStatus {
+  DRAFT
+  SIGNED
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum AuditAction {
+  DATA_REQUEST
+  DATA_ACCESS
+  DATA_EXPORT
+  AGREEMENT_SIGN
+  PROFILE_UPDATE
+  STATUS_CHANGE
+}
+
+model ResearcherProfile {
+  id                Int                 @id @default(autoincrement())
+  userId            Int                 @unique
+  institution       String
+  department        String
+  researchField     String
+  experience        Int?
+  publications      String?             @db.Text
+  verificationDoc   String?
+  isVerified        Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dataAccessRequests DataAccessRequest[]
+  researchProjects  ResearchProjectMember[]
+  agreements        DataUsageAgreement[]
+  auditLogs         AuditLog[]
+
+  @@index([userId, isVerified])
+}
+
+model ResearchProject {
+  id                Int                 @id @default(autoincrement())
+  name              String
+  description       String              @db.Text
+  institution       String
+  leadResearcherId  Int
+  status            ResearchStatus      @default(PENDING)
+  ethicsApprovalNo  String?
+  startDate         DateTime?
+  endDate           DateTime?
+  multiCenter       Boolean             @default(false)
+  centerLocations   String?
+  dataRequirements  String?             @db.Text
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  leadResearcher    User                @relation(fields: [leadResearcherId], references: [id], onDelete: Restrict)
+  members           ResearchProjectMember[]
+  dataAccessRequests DataAccessRequest[]
+  agreements        DataUsageAgreement[]
+
+  @@index([status, leadResearcherId])
+}
+
+model ResearchProjectMember {
+  id                Int                 @id @default(autoincrement())
+  projectId         Int
+  researcherId      Int
+  role              String
+  joinedAt          DateTime            @default(now())
+  project           ResearchProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  researcher        ResearcherProfile   @relation(fields: [researcherId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, researcherId])
+}
+
+model DataAccessRequest {
+  id                Int                 @id @default(autoincrement())
+  researcherId      Int
+  projectId         Int?
+  requestPurpose    String              @db.Text
+  dataTypes         String
+  dateRangeStart    DateTime?
+  dateRangeEnd      DateTime?
+  sampleSize        Int?
+  status            RequestStatus       @default(PENDING)
+  approvedById      Int?
+  approvedAt        DateTime?
+  rejectionReason   String?
+  expiresAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  researcher        ResearcherProfile   @relation(fields: [researcherId], references: [id], onDelete: Cascade)
+  project           ResearchProject?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  approvedBy        User?               @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  auditLogs         AuditLog[]
+
+  @@index([researcherId, status])
+}
+
+model DataUsageAgreement {
+  id                Int                 @id @default(autoincrement())
+  requestId         Int
+  researcherId      Int
+  projectId         Int?
+  agreementContent  String              @db.Text
+  version           String
+  status            AgreementStatus     @default(DRAFT)
+  signedAt          DateTime?
+  expiresAt         DateTime?
+  termsAccepted     Boolean             @default(false)
+  legalReview       Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  request           DataAccessRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  researcher        ResearcherProfile   @relation(fields: [researcherId], references: [id], onDelete: Cascade)
+  project           ResearchProject?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([researcherId, status])
+}
+
+model AuditLog {
+  id                Int                 @id @default(autoincrement())
+  action            AuditAction
+  actorId           Int?
+  actorRole         Role?
+  resourceType      String
+  resourceId        Int?
+  details           String?             @db.Text
+  ipAddress         String?
+  userAgent         String?
+  createdAt         DateTime            @default(now())
+  actor             User?               @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, action, createdAt])
+}
