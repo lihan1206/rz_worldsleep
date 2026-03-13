@@ -1,4 +1,16 @@
-import type { AuthResponse, DashboardOverview, InterventionPlan, SleepAssessment, SleepRecord, UserProfile } from "../types/models";
+import type {
+  AuthResponse,
+  DashboardOverview,
+  InterventionPlan,
+  SleepAssessment,
+  SleepRecord,
+  UserProfile,
+  ResearcherApplication,
+  DataUseAgreement,
+  DataExport,
+  AuditLog,
+  ResearchProject,
+} from "../types/models";
 import { http } from "./http";
 
 export async function register(data: {
@@ -103,5 +115,134 @@ export async function createPlan(data: {
   tasks: Array<{ title: string; taskType: string; dueDate?: string }>;
 }) {
   const response = await http.post<{ message: string }>('/plans', data);
+  return response.data;
+}
+
+// ==================== 科研数据共享模块 API ====================
+
+// 研究者申请
+export async function applyForResearcher(data: {
+  institution: string;
+  researchField: string;
+  researchPurpose: string;
+  credentials?: string;
+}) {
+  const response = await http.post<{ message: string; application: ResearcherApplication }>("/research/apply", data);
+  return response.data;
+}
+
+export async function getMyResearchApplication() {
+  const response = await http.get<{ application: ResearcherApplication }>("/research/application");
+  return response.data;
+}
+
+export async function getAllResearchApplications(params?: {
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const response = await http.get<{
+    applications: ResearcherApplication[];
+    pagination: {
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+    };
+  }>("/research/applications", { params });
+  return response.data;
+}
+
+export async function reviewApplication(
+  id: number,
+  data: {
+    status: "APPROVED" | "REJECTED";
+    accessLevel?: "BASIC" | "ANONYMOUS" | "FULL";
+    rejectionReason?: string;
+  }
+) {
+  const response = await http.post<{ message: string; application: ResearcherApplication }>(
+    `/research/applications/${id}/review`,
+    data
+  );
+  return response.data;
+}
+
+// 数据使用协议
+export async function signDataAgreement(data: {
+  version: string;
+  dataUsageScope: string;
+  dataRetentionDays: number;
+  allowThirdParty?: boolean;
+  allowPublication?: boolean;
+}) {
+  const response = await http.post<{ message: string; agreement: DataUseAgreement }>("/research/agreement", data);
+  return response.data;
+}
+
+export async function getCurrentAgreement() {
+  const response = await http.get<{ agreement: DataUseAgreement }>("/research/agreement/current");
+  return response.data;
+}
+
+// 数据导出
+export async function requestDataExport(data: {
+  exportType: "SLEEP_RECORDS" | "ASSESSMENTS" | "BOTH";
+  filters?: Record<string, any>;
+  anonymizationLevel?: "NONE" | "STANDARD" | "STRICT";
+}) {
+  const response = await http.post<{
+    message: string;
+    exportId: number;
+    status: string;
+  }>("/research/export", data);
+  return response.data;
+}
+
+export async function getDataExports() {
+  const response = await http.get<{ exports: DataExport[] }>("/research/exports");
+  return response.data;
+}
+
+export async function downloadExport(id: number) {
+  const response = await http.get<{
+    downloadUrl: string;
+    checksum: string;
+    expiresAt: string;
+  }>(`/research/exports/${id}/download`);
+  return response.data;
+}
+
+// 审计日志
+export async function getAuditLogs(params?: {
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const response = await http.get<{
+    logs: AuditLog[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }>("/research/audit-logs", { params });
+  return response.data;
+}
+
+// 多中心研究项目
+export async function getResearchProjects() {
+  const response = await http.get<{ projects: ResearchProject[] }>("/research/projects");
+  return response.data;
+}
+
+export async function createResearchProject(data: {
+  name: string;
+  description: string;
+  participatingCenters: string[];
+  startDate: string;
+  endDate?: string;
+  dataSharingAgreement: string;
+}) {
+  const response = await http.post<{ project: ResearchProject }>("/research/projects", data);
   return response.data;
 }

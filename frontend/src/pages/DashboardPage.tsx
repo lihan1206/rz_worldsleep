@@ -3,6 +3,7 @@ import {
   CheckCircleOutlined,
   DeleteOutlined,
   ExclamationCircleOutlined,
+  ExperimentOutlined,
   FileSearchOutlined,
   FileTextOutlined,
   IdcardOutlined,
@@ -55,6 +56,7 @@ import {
   updateTaskStatus,
   deleteSleepRecord
 } from "../api/services";
+import ResearchPage from "./ResearchPage";
 import type { DashboardOverview, InterventionPlan, SleepAssessment, SleepRecord, UserProfile } from "../types/models";
 
 const { Header, Content, Footer, Sider } = Layout;
@@ -737,6 +739,7 @@ export default function DashboardPage({ initialUser, onLogout, onProfileRefresh 
     { key: "assessment", label: "睡眠评估", icon: <FileSearchOutlined /> },
     { key: "record", label: "睡眠记录", icon: <FileTextOutlined /> },
     { key: "plan", label: "干预任务", icon: <MedicineBoxOutlined /> },
+    { key: "research", label: "科研数据", icon: <ExperimentOutlined /> },
     ...(isDoctor ? [{ key: "doctor", label: "医生工作台", icon: <TeamOutlined /> }] : [])
   ];
 
@@ -752,6 +755,8 @@ export default function DashboardPage({ initialUser, onLogout, onProfileRefresh 
         return renderPlans();
       case "doctor":
         return renderDoctorWorkbench();
+      case "research":
+        return <ResearchPage />;
       case "overview":
       default:
         return renderOverview();

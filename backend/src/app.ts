@@ -12,6 +12,8 @@ import sleepRecordRoutes from "./routes/sleep-records.routes.js";
 import planRoutes from "./routes/plans.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import researchRoutes from "./routes/research.routes.js";
+import researchApiRoutes from "./routes/research-api.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 
 export function createApp() {
@@ -45,6 +47,8 @@ export function createApp() {
   app.use("/api/sleep-records", sleepRecordRoutes);
   app.use("/api/plans", planRoutes);
   app.use("/api/dashboard", dashboardRoutes);
+  app.use("/api/research", researchRoutes);
+  app.use("/api/research-data", researchApiRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

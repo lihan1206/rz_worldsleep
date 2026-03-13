@@ -57,6 +57,8 @@ model User {
   createdPlans     InterventionPlan[] @relation("PlanCreator")
   doctorNotes      DoctorNote[]      @relation("DoctorNotes")
   patientNotes     DoctorNote[]      @relation("PatientNotes")
+  researcherApp    ResearcherApplication?
+  reviewedApps     ResearcherApplication[] @relation("ApplicationReviewer")
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 }
@@ -145,4 +147,165 @@ model DoctorNote {
   patient    User     @relation("PatientNotes", fields: [patientId], references: [id], onDelete: Cascade)
 
   @@index([patientId, createdAt])
+}
+
+// ==================== 科研数据共享模块 ====================
+
+// 研究者申请状态
+enum ResearcherApplicationStatus {
+  PENDING    // 待审核
+  APPROVED   // 已批准
+  REJECTED   // 已拒绝
+  SUSPENDED  // 已暂停
+}
+
+// 数据访问权限级别
+enum DataAccessLevel {
+  NONE       // 无权限
+  BASIC      // 基础统计数据
+  ANONYMOUS  // 匿名化数据
+  FULL       // 完整数据（需特殊审批）
+}
+
+// 审计操作类型
+enum AuditActionType {
+  DATA_ACCESS      // 数据访问
+  DATA_EXPORT      // 数据导出
+  DATA_DOWNLOAD    // 数据下载
+  API_CALL         // API调用
+  AGREEMENT_SIGN   // 协议签署
+  PERMISSION_CHANGE // 权限变更
+  LOGIN            // 登录
+  LOGOUT           // 登出
+}
+
+// 研究者申请信息
+model ResearcherApplication {
+  id                Int                       @id @default(autoincrement())
+  userId            Int                       @unique
+  institution       String                    // 所属机构
+  researchField     String                    // 研究领域
+  researchPurpose   String                    @db.Text  // 研究目的
+  credentials       String?                   // 资质证明URL
+  status            ResearcherApplicationStatus @default(PENDING)
+  reviewedBy        Int?                      // 审核人ID
+  reviewedAt        DateTime?                 // 审核时间
+  rejectionReason   String?                   // 拒绝原因
+  accessLevel       DataAccessLevel           @default(NONE)
+  expiresAt         DateTime?                 // 权限过期时间
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+  
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewer          User?                     @relation("ApplicationReviewer", fields: [reviewedBy], references: [id])
+  dataAgreements    DataUseAgreement[]
+  auditLogs         AuditLog[]
+  dataExports       DataExport[]
+  apiKeys           ResearchApiKey[]
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+// 数据使用协议
+model DataUseAgreement {
+  id                Int       @id @default(autoincrement())
+  applicationId     Int
+  version           String    // 协议版本
+  agreementText     String    @db.Text  // 协议内容
+  signedAt          DateTime  // 签署时间
+  expiresAt         DateTime  // 协议过期时间
+  dataUsageScope    String    @db.Text  // 数据使用范围
+  dataRetentionDays Int       // 数据保留天数
+  allowThirdParty   Boolean   @default(false)  // 是否允许第三方使用
+  allowPublication  Boolean   @default(true)   // 是否允许发表
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  
+  application       ResearcherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, isActive])
+}
+
+// 审计日志
+model AuditLog {
+  id              Int             @id @default(autoincrement())
+  applicationId   Int
+  actionType      AuditActionType
+  actionDetails   String?         @db.Text  // 操作详情(JSON)
+  ipAddress       String?         // IP地址
+  userAgent       String?         // 用户代理
+  resourceType    String?         // 资源类型
+  resourceId      String?         // 资源ID
+  success         Boolean         @default(true)
+  errorMessage    String?         // 错误信息
+  createdAt       DateTime        @default(now())
+  
+  application     ResearcherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, actionType, createdAt])
+  @@index([createdAt])
+}
+
+// 数据导出记录
+model DataExport {
+  id                Int           @id @default(autoincrement())
+  applicationId     Int
+  exportType        String        // 导出类型: SLEEP_RECORDS, ASSESSMENTS, etc.
+  filters           String?       @db.Text  // 筛选条件(JSON)
+  anonymizationLevel String       // 匿名化级别: NONE, STANDARD, STRICT
+  recordCount       Int           // 导出记录数
+  fileUrl           String?       // 导出文件URL
+  fileSize          Int?          // 文件大小(字节)
+  checksum          String?       // 文件校验和
+  expiresAt         DateTime      // 下载链接过期时间
+  downloadedAt      DateTime?     // 下载时间
+  downloadCount     Int           @default(0)
+  status            String        @default("PROCESSING") // PROCESSING, COMPLETED, FAILED, EXPIRED
+  errorMessage      String?
+  createdAt         DateTime      @default(now())
+  completedAt       DateTime?
+  
+  application       ResearcherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, status, createdAt])
+  @@index([expiresAt])
+}
+
+// 研究API密钥
+model ResearchApiKey {
+  id              Int           @id @default(autoincrement())
+  applicationId   Int
+  keyHash         String        @unique  // API密钥哈希
+  name            String        // 密钥名称
+  permissions     String        // 权限(JSON数组)
+  rateLimit       Int           @default(1000)  // 每小时请求限制
+  lastUsedAt      DateTime?
+  expiresAt       DateTime?     // 密钥过期时间
+  isActive        Boolean       @default(true)
+  revokedAt       DateTime?     // 撤销时间
+  revokedReason   String?
+  createdAt       DateTime      @default(now())
+  
+  application     ResearcherApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([keyHash])
+  @@index([applicationId, isActive])
+}
+
+// 多中心研究项目
+model ResearchProject {
+  id                Int       @id @default(autoincrement())
+  name              String    // 项目名称
+  description       String    @db.Text
+  principalInvestigator Int   // 主要研究者(userId)
+  participatingCenters String @db.Text  // 参与中心(JSON数组)
+  startDate         DateTime
+  endDate           DateTime?
+  status            String    @default("ACTIVE") // ACTIVE, PAUSED, COMPLETED
+  dataSharingAgreement String @db.Text  // 数据共享协议
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@index([status, startDate])
 }

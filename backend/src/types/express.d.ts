@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client";
+import type { Role, ResearcherApplication } from "@prisma/client";
 
 declare global {
   namespace Express {
@@ -6,6 +6,24 @@ declare global {
       auth?: {
         userId: number;
         role: Role;
+      };
+      user?: {
+        id: number;
+        name: string;
+        email?: string;
+        role: Role;
+      };
+      researchApplication?: ResearcherApplication & {
+        user: {
+          id: number;
+          name: string;
+          email: string;
+        };
+      };
+      apiKey?: {
+        id: number;
+        applicationId: number;
+        rateLimit: number;
       };
     }
   }
